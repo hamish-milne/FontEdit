@@ -105,7 +105,7 @@ namespace FontEdit
 				if (handle.cursor != MouseCursor.MoveArrow)
 					GUI.DrawTexture(r, handles);
 				// Start drag
-				if (Event.current.type == EventType.mouseDown && r.Contains(Event.current.mousePosition))
+				if (Event.current.type == EventType.MouseDown && r.Contains(Event.current.mousePosition))
 				{
 					var d = handle.corners;
 					if (uiRect.width < 0f) // Invert X
@@ -131,7 +131,7 @@ namespace FontEdit
 			if (dragging != GrabCorner.None)
 			{
 				// Move drag
-				if (Event.current.type == EventType.mouseDrag)
+				if (Event.current.type == EventType.MouseDrag)
 				{
 					var d = dragging;
 					if (HasCorner(d, GrabCorner.XMin))
@@ -143,7 +143,7 @@ namespace FontEdit
 					if (HasCorner(d, GrabCorner.YMax))
 						uiRect.yMax += Event.current.delta.y;
 				}
-				else if (Event.current.type == EventType.mouseUp)
+				else if (Event.current.type == EventType.MouseUp)
 				{
 					// Stop drag
 					dragging = GrabCorner.None;

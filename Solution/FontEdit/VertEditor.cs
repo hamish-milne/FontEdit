@@ -25,21 +25,77 @@ namespace FontEdit
 			return new Rect(vert.x + vert.width, vert.y + vert.height, vert.height, -vert.width);
 		}
 
+		Material GetGlyphMaterial()
+		{
+			if (glyphMaterial == null)
+			{
+				var shader = Shader.Find("Hidden/Internal-GUITexture") ?? Shader.Find("Unlit/Transparent");
+				if (shader == null)
+					return null;
+				glyphMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+			}
+			return glyphMaterial;
+		}
+
+		bool DrawFontCharQuad(Rect rect, FontCharacter fc)
+		{
+			if (Event.current.type != EventType.Repaint)
+				return true;
+
+			var material = GetGlyphMaterial();
+			if (material == null)
+				return false;
+
+			material.mainTexture = Texture;
+			material.SetPass(0);
+
+			rect = Normalize(rect);
+			GL.PushMatrix();
+			GL.LoadPixelMatrix(0f, position.width, position.height, 0f);
+			GL.Begin(GL.TRIANGLES);
+			GL.Color(GUI.color);
+			GL.TexCoord2(fc.uvTopLeft.x, fc.uvTopLeft.y);
+			GL.Vertex3(rect.xMin, rect.yMin, 0f);
+			GL.TexCoord2(fc.uvTopRight.x, fc.uvTopRight.y);
+			GL.Vertex3(rect.xMax, rect.yMin, 0f);
+			GL.TexCoord2(fc.uvBottomRight.x, fc.uvBottomRight.y);
+			GL.Vertex3(rect.xMax, rect.yMax, 0f);
+			GL.TexCoord2(fc.uvTopLeft.x, fc.uvTopLeft.y);
+			GL.Vertex3(rect.xMin, rect.yMin, 0f);
+			GL.TexCoord2(fc.uvBottomRight.x, fc.uvBottomRight.y);
+			GL.Vertex3(rect.xMax, rect.yMax, 0f);
+			GL.TexCoord2(fc.uvBottomLeft.x, fc.uvBottomLeft.y);
+			GL.Vertex3(rect.xMin, rect.yMax, 0f);
+			GL.End();
+			GL.PopMatrix();
+			return true;
+		}
+
+		static Rect GetFallbackTexCoords(FontCharacter fc)
+		{
+			var uv = Normalize(fc.uv);
+			return new Rect(uv.xMin, uv.yMax, uv.width, -uv.height);
+		}
+
 		// Draws a single character (with correct vert)
 		Rect DrawFontChar(FontCharacter fc, Vector2 origin)
 		{
 			var vert = VertToUi(fc.vert, origin);
-			var oldMatrix = GUI.matrix;
-			if (fc.rotated)
+			if (!DrawFontCharQuad(vert, fc))
 			{
-				var rv = RotateUiRect(vert);
-				GUIUtility.RotateAroundPivot(-90f, rv.min);
-				GUI.DrawTextureWithTexCoords(rv, Texture, fc.uv);
-				GUI.matrix = oldMatrix;
-			}
-			else
-			{
-				GUI.DrawTextureWithTexCoords(vert, Texture, fc.uv);
+				var texCoords = GetFallbackTexCoords(fc);
+				var oldMatrix = GUI.matrix;
+				if (fc.rotated)
+				{
+					var rv = RotateUiRect(vert);
+					GUIUtility.RotateAroundPivot(-90f, rv.min);
+					GUI.DrawTextureWithTexCoords(Normalize(rv), Texture, texCoords);
+					GUI.matrix = oldMatrix;
+				}
+				else
+				{
+					GUI.DrawTextureWithTexCoords(Normalize(vert), Texture, texCoords);
+				}
 			}
 			return vert;
 		}
@@ -53,14 +109,14 @@ namespace FontEdit
 			EditorGUIUtility.AddCursorRect(r, MouseCursor.MoveArrow);
 			switch (Event.current.type)
 			{
-				case EventType.mouseDrag:
+				case EventType.MouseDrag:
 					if(isDragging)
 						return Event.current.delta;
 					break;
-				case EventType.mouseUp:
+				case EventType.MouseUp:
 					isDragging = false;
 					break;
-				case EventType.mouseDown:
+				case EventType.MouseDown:
 					if (r.Contains(Event.current.mousePosition))
 						isDragging = true;
 					break;
@@ -73,7 +129,7 @@ namespace FontEdit
 			GUI.DrawTexture(new Rect(origin.x, origin.y, axisWidth, -GetAscent()), axisY);
 			GUI.DrawTexture(new Rect(origin.x, origin.y, fc.advance, axisWidth), axisX);
 			if (highlight)
-				GUI.DrawTexture(VertToUi(fc.vert, origin), selection);
+				GUI.DrawTexture(Normalize(VertToUi(fc.vert, origin)), selection);
 		}
 
 		// Draws the vert editor at the given position, returning true if there were changes
@@ -101,7 +157,7 @@ namespace FontEdit
 			var origin = WindowRect.position + (Vector2.up*GetAscent());
 			int? newChar = null;
 			var error = GetAscent() <= 1;
-            if (!string.IsNullOrEmpty(testString))
+	if (!string.IsNullOrEmpty(testString))
 			{
 				testOffset += DrawOriginHandle(WindowRect.position + testOffset, ref dragTest);
 				var tOrigin = origin + testOffset;
@@ -133,7 +189,7 @@ namespace FontEdit
 						if (fc.index != selectedChar && r.Contains(Event.current.mousePosition, true))
 						{
 							DrawVertSelection(tOrigin, fc, true);
-							if (Event.current.type == EventType.mouseDown)
+							if (Event.current.type == EventType.MouseDown)
 								newChar = fc.index;
 						}
 					}

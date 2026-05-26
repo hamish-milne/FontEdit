@@ -29,6 +29,14 @@ namespace FontEdit
 	/// </summary>
 	public partial class FontEditWindow : EditorWindow
 	{
+		private const string DynamicFontMessage =
+			"FontEdit cannot edit Dynamic fonts. Set Character to Unicode if you want to edit this font in FontEdit.";
+		private const string DynamicFontPreviewText =
+			"The quick brown fox jumps over the lazy dog.\n" +
+			"ABCDEFGHIJKLMNOPQRSTUVWXYZ\n" +
+			"abcdefghijklmnopqrstuvwxyz\n" +
+			"0123456789";
+
 		// =========================
 		// ==== Window handling ====
 		// =========================
@@ -53,6 +61,7 @@ namespace FontEdit
 		{
 			public int index;
 			public Rect uv, vert;
+			public Vector2 uvBottomLeft, uvBottomRight, uvTopLeft, uvTopRight;
 			public bool rotated;
 			public float advance;
 		}
@@ -70,6 +79,8 @@ namespace FontEdit
 
 		[NonSerialized]
 		private Texture2D selection, handles, axisX, axisY, originHandle;
+		[NonSerialized]
+		private Material glyphMaterial;
 		private static readonly Color32 selectionColor = new Color32(45, 146, 250, 80);
 		private const float margin = 10f;
 		private const float axisWidth = 2f;
@@ -82,7 +93,7 @@ namespace FontEdit
 
 		public bool HasChanges => changed;
 
-		public bool CanEdit => currentFont != null;
+		public bool CanEdit => currentFont != null && !IsDynamicFontAsset(currentFont);
 
 		public WindowMode WindowMode
 		{
@@ -117,6 +128,52 @@ namespace FontEdit
 				Mathf.Abs(r.height));
 		}
 
+		static Rect GetUvBounds(Vector2 bottomLeft, Vector2 bottomRight, Vector2 topLeft, Vector2 topRight)
+		{
+			var xMin = Mathf.Min(bottomLeft.x, bottomRight.x, topLeft.x, topRight.x);
+			var xMax = Mathf.Max(bottomLeft.x, bottomRight.x, topLeft.x, topRight.x);
+			var yMin = Mathf.Min(bottomLeft.y, bottomRight.y, topLeft.y, topRight.y);
+			var yMax = Mathf.Max(bottomLeft.y, bottomRight.y, topLeft.y, topRight.y);
+			return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+		}
+
+		static bool IsUvRotated(Vector2 topLeft, Vector2 topRight)
+		{
+			var topEdge = topRight - topLeft;
+			return Mathf.Abs(topEdge.x) < Mathf.Abs(topEdge.y);
+		}
+
+		static void SetUvRect(ref FontCharacter character, Rect uv)
+		{
+			uv = Normalize(uv);
+			character.uv = uv;
+
+			if (character.rotated)
+			{
+				character.uvBottomLeft = new Vector2(uv.xMax, uv.yMin);
+				character.uvBottomRight = new Vector2(uv.xMax, uv.yMax);
+				character.uvTopLeft = new Vector2(uv.xMin, uv.yMin);
+				character.uvTopRight = new Vector2(uv.xMin, uv.yMax);
+			}
+			else
+			{
+				character.uvBottomLeft = new Vector2(uv.xMin, uv.yMin);
+				character.uvBottomRight = new Vector2(uv.xMax, uv.yMin);
+				character.uvTopLeft = new Vector2(uv.xMin, uv.yMax);
+				character.uvTopRight = new Vector2(uv.xMax, uv.yMax);
+			}
+		}
+
+		public void SyncSelectedUv()
+		{
+			var i = GetSelectionIndex();
+			if (i < 0)
+				return;
+			var character = chars[i];
+			SetUvRect(ref character, character.uv);
+			chars[i] = character;
+		}
+
 		public int GetSelectionIndex()
 		{
 			if (chars != null)
@@ -130,6 +187,15 @@ namespace FontEdit
 		{
 			var ext = Path.GetExtension(AssetDatabase.GetAssetPath(font))?.ToLowerInvariant();
 			return ext == ".ttf" || ext == ".otf";
+		}
+
+		public static bool IsDynamicFontAsset(Font font)
+		{
+			if (!IsFontAsset(font))
+				return false;
+
+			var importer = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(font)) as TrueTypeFontImporter;
+			return importer != null && importer.fontTextureCase == FontTextureCase.Dynamic;
 		}
 
 		public void Touch()
@@ -147,7 +213,7 @@ namespace FontEdit
 		{
 			if (ascent == null || ascent.serializedObject.targetObject != currentFont)
 				ascent = (new SerializedObject(currentFont)).FindProperty("m_Ascent");
-            return ascent.floatValue;
+	return ascent.floatValue;
 		}
 
 		float GetKerning()
@@ -173,33 +239,48 @@ namespace FontEdit
 				for (int i = 0; i < chars.Length; i++)
 				{
 					var c = characterInfo[i];
+					var uv = GetUvBounds(c.uvBottomLeft, c.uvBottomRight, c.uvTopLeft, c.uvTopRight);
 					chars[i] = new FontCharacter
 					{
 						index = c.index,
-						/*uv = new Rect(
-							c.uvBottomLeft.x,
-							c.uvBottomLeft.y,
-							c.uvTopRight.x - c.uvBottomLeft.x,
-							c.uvTopRight.y - c.uvBottomLeft.y),*/
-#pragma warning disable 618
-						// The normal vert properties are mixed in with an inaccessible 'ascent' field
-						// that is presumably set by Unity when it retrieves the data
-						vert = new Rect(c.vert.x, c.vert.y + GetAscent(), c.vert.width, c.vert.height),
-						uv = c.uv,
-						rotated = c.flipped,
-						advance = c.width
-#pragma warning restore 618
-						//rotated = Math.Abs(c.uvTopLeft.x - c.uvTopRight.x) < float.Epsilon,
-						//advance = c.advance
+						uv = uv,
+						uvBottomLeft = c.uvBottomLeft,
+						uvBottomRight = c.uvBottomRight,
+						uvTopLeft = c.uvTopLeft,
+						uvTopRight = c.uvTopRight,
+						vert = new Rect(c.minX, c.minY, c.maxX - c.minX, c.maxY - c.minY),
+						rotated = IsUvRotated(c.uvTopLeft, c.uvTopRight),
+						advance = c.advance
 					};
 				}
 			}
+		}
+
+		static CharacterInfo ToCharacterInfo(FontCharacter fc)
+		{
+			var vert = Normalize(fc.vert);
+			return new CharacterInfo
+			{
+				index = fc.index,
+				uvBottomLeft = fc.uvBottomLeft,
+				uvBottomRight = fc.uvBottomRight,
+				uvTopLeft = fc.uvTopLeft,
+				uvTopRight = fc.uvTopRight,
+				minX = Mathf.RoundToInt(vert.xMin),
+				maxX = Mathf.RoundToInt(vert.xMax),
+				minY = Mathf.RoundToInt(vert.yMin),
+				maxY = Mathf.RoundToInt(vert.yMax),
+				advance = Mathf.RoundToInt(fc.advance)
+			};
 		}
 
 		public void Apply()
 		{
 			if (currentFont != null)
 			{
+				if (IsDynamicFontAsset(currentFont))
+					return;
+
 				var assetPath = AssetDatabase.GetAssetPath(currentFont);
 				if (IsFontAsset(currentFont))
 				{
@@ -224,23 +305,7 @@ namespace FontEdit
 							return;
 					}
 				}
-				currentFont.characterInfo = chars.Select(fc => new CharacterInfo
-				{
-					index = fc.index,
-					//uvBottomLeft = fc.uv.min,
-					//uvTopRight = fc.uv.max,
-#pragma warning disable 618
-					uv = fc.uv,
-					// There's no way to set the flipped state without this field :/
-					flipped = fc.rotated,
-					// The normal vert properties are mixed in with an inaccessible 'ascent' field
-					// that is presumably set by Unity when it retrieves the data
-					// (As well as being incredibly difficult to change in general)
-					vert = new Rect(fc.vert.x, fc.vert.y - GetAscent(), fc.vert.width, fc.vert.height),
-					width = fc.advance
-#pragma warning restore 618
-					//advance = (int)fc.advance,
-			}).ToArray();
+				currentFont.characterInfo = chars.Select(ToCharacterInfo).ToArray();
 				EditorUtility.SetDirty(currentFont);
 				Revert();
 			}
@@ -262,13 +327,14 @@ namespace FontEdit
 				throw new InvalidOperationException("Adding a character that already exists");
 			var ret = chars.Length;
 			Array.Resize(ref chars, ret + 1);
-			chars[ret] = new FontCharacter
+			var character = new FontCharacter
 			{
 				index = selectedChar,
-				uv = new Rect(0.375f, 0.375f, 0.25f, 0.25f),
 				vert = new Rect(0f, 0f, 50f, 100f),
 				advance = 50f
 			};
+			SetUvRect(ref character, new Rect(0.375f, 0.375f, 0.25f, 0.25f));
+			chars[ret] = character;
 			changed = true;
 			return ret;
 		}
@@ -333,15 +399,29 @@ namespace FontEdit
 						"Apply changes to " + currentFont.name + "?",
 						"Yes", "No"))
 						Apply();
-                }
+				}
 				currentFont = newFont;
-				GetCharacters();
+				if (IsDynamicFontAsset(currentFont))
+					Revert();
+				else
+					GetCharacters();
 			}
 		}
 
 		protected virtual void OnEnable()
 		{
 			Instance = this;
+		}
+
+		protected virtual void OnDisable()
+		{
+			if (Instance == this)
+				Instance = null;
+			if (glyphMaterial != null)
+			{
+				DestroyImmediate(glyphMaterial);
+				glyphMaterial = null;
+			}
 		}
 
 		protected virtual void Update()
@@ -360,6 +440,10 @@ namespace FontEdit
 			if (currentFont == null)
 			{
 				EditorGUI.LabelField(WindowRect, "No font selected", labelStyle);
+			}
+			else if (IsDynamicFontAsset(currentFont))
+			{
+				DrawDynamicFontPreview();
 			}
 			else if(Texture == null)
 			{
@@ -382,6 +466,29 @@ namespace FontEdit
 			// For some reason the 'ascent' and 'kerning' properties get stuck..
 			ascent = null;
 			kerning = null;
+		}
+
+		private void DrawDynamicFontPreview()
+		{
+			currentFont.RequestCharactersInTexture(DynamicFontPreviewText, 32);
+
+			var rect = WindowRect;
+			var messageRect = new Rect(rect.x, rect.y, rect.width, 42f);
+			EditorGUI.HelpBox(messageRect, DynamicFontMessage, MessageType.Info);
+
+			var previewRect = new Rect(
+				rect.x,
+				messageRect.yMax + 16f,
+				rect.width,
+				Mathf.Max(0f, rect.height - messageRect.height - 16f));
+			var previewStyle = new GUIStyle(EditorStyles.label)
+			{
+				alignment = TextAnchor.MiddleCenter,
+				font = currentFont,
+				fontSize = 32,
+				wordWrap = true
+			};
+			EditorGUI.LabelField(previewRect, DynamicFontPreviewText, previewStyle);
 		}
 	}
 }
