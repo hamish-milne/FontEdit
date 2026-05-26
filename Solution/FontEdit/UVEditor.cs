@@ -11,18 +11,18 @@ namespace FontEdit
 		{
 			var textureRect = TextureRect;
 			r.x = textureRect.x + (r.x * textureRect.width);
-			r.y = textureRect.y + ((1f - r.y) * textureRect.height);
+			r.y = textureRect.y + (r.y * textureRect.height);
 			r.width *= textureRect.width;
-			r.height *= -textureRect.height;
+			r.height *= textureRect.height;
 			return r;
 		}
 
 		Rect UiToUv(Rect r)
 		{
 			var textureRect = TextureRect;
-			r.height /= -textureRect.height;
+			r.height /= textureRect.height;
 			r.width /= textureRect.width;
-			r.y = 1f - ((r.y - textureRect.y) / textureRect.height);
+			r.y = (r.y - textureRect.y) / textureRect.height;
 			r.x = (r.x - textureRect.x) / textureRect.width;
 			return r;
 		}
@@ -45,7 +45,7 @@ namespace FontEdit
 		{
 			if (chars == null || Texture == null)
 				return;
-			GUI.DrawTexture(TextureRect, Texture, ScaleMode.ScaleToFit);
+			GUI.DrawTextureWithTexCoords(TextureRect, Texture, new Rect(0f, 1f, 1f, -1f));
 			for (int i = 0; i < chars.Length; i++)
 			{
 				var c = chars[i];
@@ -60,7 +60,7 @@ namespace FontEdit
 					{
 						DrawUvSelection(uiRect, c.rotated);
 						// Write back to chars
-						c.uv = UiToUv(uiRect);
+						SetUvRect(ref c, UiToUv(uiRect));
 						chars[i] = c;
 						changed = true;
 					}
@@ -72,7 +72,7 @@ namespace FontEdit
 					if (c.index == selectedChar || uiRect.Contains(Event.current.mousePosition, true))
 					{
 						DrawUvSelection(uiRect, c.rotated);
-						if (Event.current.type == EventType.mouseDown &&
+						if (Event.current.type == EventType.MouseDown &&
 							!(selectedRect?.Contains(Event.current.mousePosition, true) ?? false))
 							selectedChar = c.index;
 					}

@@ -42,6 +42,17 @@ namespace FontEdit
 			return true;
 		}
 
+		protected override bool ShouldHideOpenButton()
+		{
+			foreach (var targetObject in targets)
+			{
+				var font = targetObject as Font;
+				if (font != null && FontEditWindow.IsFontAsset(font))
+					return true;
+			}
+			return base.ShouldHideOpenButton();
+		}
+
 		private const float buttonWidth = 80f;
 
 		public override void OnInspectorGUI()
@@ -73,8 +84,9 @@ namespace FontEdit
 
 			// Re-enable controls if this is an asset
 			var isAsset = FontEditWindow.IsFontAsset((Font)serializedObject.targetObject);
+			var guiEnabled = GUI.enabled;
 			if (isAsset)
-				EditorGUI.EndDisabledGroup();
+				GUI.enabled = true;
 
 			// ==== Open window ====
 			if (FontEditWindow.Instance == null)
@@ -133,7 +145,9 @@ namespace FontEdit
 				//     Get FontCharacter object from array
 				var selectionIndex = FontEditWindow.Instance.GetSelectionIndex();
 				var chars = editor.FindProperty("chars");
-                var fontChar = selectionIndex < 0 ? null : chars.GetArrayElementAtIndex(selectionIndex);
+				var fontChar = selectionIndex < 0 ? null : chars.GetArrayElementAtIndex(selectionIndex);
+				var uvChanged = false;
+				var rotationChanged = false;
 
 				
 				if (fontChar == null)
@@ -167,7 +181,7 @@ namespace FontEdit
 					var rectValue = uvRect.rectValue;
 					if (tex != null && (DisplayUnit)displayUnit.intValue == DisplayUnit.Pixels)
 					{
-                        rectValue.x *= tex.width;
+						rectValue.x *= tex.width;
 						rectValue.y *= tex.height;
 						rectValue.width *= tex.width;
 						rectValue.height *= tex.height;
@@ -184,15 +198,20 @@ namespace FontEdit
 							rectValue.height /= tex.height;
 						}
 						uvRect.rectValue = rectValue;
+						uvChanged = true;
 						FontEditWindow.Instance.Touch();
 					}
-					EditorGUI.BeginChangeCheck();
 
 					// ==== Rotation ====
+					EditorGUI.BeginChangeCheck();
 					EditorGUILayout.PropertyField(fontChar.FindPropertyRelative("rotated"));
+					rotationChanged = EditorGUI.EndChangeCheck();
+					if (rotationChanged)
+						FontEditWindow.Instance.Touch();
 					EditorGUILayout.Space();
 
 					// ==== Vert ====
+					EditorGUI.BeginChangeCheck();
 					var vert = fontChar.FindPropertyRelative("vert");
 					vert.rectValue = EditorGUILayout.RectField("Vert", vert.rectValue);
 
@@ -215,6 +234,8 @@ namespace FontEdit
 				}
 
 				editor.ApplyModifiedProperties();
+				if (fontChar != null && (uvChanged || rotationChanged))
+					FontEditWindow.Instance.SyncSelectedUv();
 				editor.Update();
 
 				// ==== Control ====
@@ -230,7 +251,7 @@ namespace FontEdit
 			}
 
 			if (isAsset)
-				EditorGUI.BeginDisabledGroup(true);
+				GUI.enabled = guiEnabled;
 
 			serializedObject.ApplyModifiedProperties();
 			serializedObject.Update();

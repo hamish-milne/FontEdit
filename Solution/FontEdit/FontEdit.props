@@ -1,0 +1,129 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+	<PropertyGroup>
+		<UnityVersion Condition="'$(UnityVersion)' == ''">6000.3.13f1</UnityVersion>
+		<UnityPathFile>$(MSBuildThisFileDirectory)..\..\unitypath.txt</UnityPathFile>
+		<UnityHubWindowsPath>$(ProgramFiles)\Unity\Hub\Editor\$(UnityVersion)\Editor</UnityHubWindowsPath>
+		<UnityStandaloneWindowsPath>$(ProgramFiles)\Unity $(UnityVersion)\Editor</UnityStandaloneWindowsPath>
+		<UnityStandaloneWindowsX86Path Condition="'$(ProgramFiles(x86))' != ''">$(ProgramFiles(x86))\Unity $(UnityVersion)\Editor</UnityStandaloneWindowsX86Path>
+		<UnityHubOSXPath>/Applications/Unity/Hub/Editor/$(UnityVersion)/Unity.app/Contents</UnityHubOSXPath>
+		<UnityStandaloneOSXPath>/Applications/Unity/Unity-$(UnityVersion)/Unity.app/Contents</UnityStandaloneOSXPath>
+		<UnityHubLinuxPath>$(HOME)/Unity/Hub/Editor/$(UnityVersion)/Editor</UnityHubLinuxPath>
+	</PropertyGroup>
+	<Choose>
+		<When Condition="Exists('$(UnityPathFile)')">
+			<PropertyGroup>
+				<UnityPath>$([System.IO.File]::ReadAllText('$(UnityPathFile)').Trim())</UnityPath>
+			</PropertyGroup>
+		</When>
+		<Otherwise>
+			<PropertyGroup Condition="'$(UNITY_PATH)' != ''">
+				<UnityPath>$(UNITY_PATH)</UnityPath>
+			</PropertyGroup>
+			<PropertyGroup Condition="'$(UnityPath)' == '' AND $([MSBuild]::IsOSPlatform('Windows'))">
+				<UnityRegistryPath>$([MSBuild]::GetRegistryValue('HKEY_CURRENT_USER\SOFTWARE\Unity Technologies\Installer\Unity $(UnityVersion)', 'Location x64'))</UnityRegistryPath>
+			</PropertyGroup>
+			<Choose>
+				<When Condition="'$(UnityPath)' != ''">
+					<PropertyGroup>
+						<UnityPath>$(UnityPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="'$(UnityRegistryPath)' != ''">
+					<PropertyGroup>
+						<UnityPath>$(UnityRegistryPath)\Editor</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('Windows')) AND Exists('$(UnityHubWindowsPath)')">
+					<PropertyGroup>
+						<UnityPath>$(UnityHubWindowsPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('Windows')) AND Exists('$(UnityStandaloneWindowsPath)')">
+					<PropertyGroup>
+						<UnityPath>$(UnityStandaloneWindowsPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('Windows')) AND Exists('$(UnityStandaloneWindowsX86Path)')">
+					<PropertyGroup>
+						<UnityPath>$(UnityStandaloneWindowsX86Path)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+					<PropertyGroup>
+						<UnityPath>$(UnityHubWindowsPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('OSX')) AND Exists('$(UnityHubOSXPath)')">
+					<PropertyGroup>
+						<UnityPath>$(UnityHubOSXPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('OSX')) AND Exists('$(UnityStandaloneOSXPath)')">
+					<PropertyGroup>
+						<UnityPath>$(UnityStandaloneOSXPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+					<PropertyGroup>
+						<UnityPath>$(UnityHubOSXPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('Linux')) AND Exists('$(UnityHubLinuxPath)')">
+					<PropertyGroup>
+						<UnityPath>$(UnityHubLinuxPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<When Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+					<PropertyGroup>
+						<UnityPath>$(UnityHubLinuxPath)</UnityPath>
+					</PropertyGroup>
+				</When>
+				<Otherwise>
+					<PropertyGroup>
+						<UnityPath>$(UnityHubWindowsPath)</UnityPath>
+					</PropertyGroup>
+				</Otherwise>
+			</Choose>
+		</Otherwise>
+	</Choose>
+	<!-- Unity moved editor/reference assemblies between releases and platforms. Keep stable MSBuild properties for generated projects. -->
+	<PropertyGroup>
+		<UnityDataPath Condition="Exists('$(UnityPath)/Data/Managed')">$(UnityPath)/Data</UnityDataPath>
+		<UnityDataPath Condition="'$(UnityDataPath)' == '' AND Exists('$(UnityPath)/Resources/Scripting/Managed')">$(UnityPath)/Resources/Scripting</UnityDataPath>
+		<UnityDataPath Condition="'$(UnityDataPath)' == '' AND Exists('$(UnityPath)/Managed')">$(UnityPath)</UnityDataPath>
+		<UnityDataPath Condition="'$(UnityDataPath)' == ''">$(UnityPath)/Data</UnityDataPath>
+
+		<UnityManagedPath Condition="Exists('$(UnityDataPath)/Managed')">$(UnityDataPath)/Managed</UnityManagedPath>
+		<UnityManagedPath Condition="'$(UnityManagedPath)' == '' AND Exists('$(UnityPath)/Managed')">$(UnityPath)/Managed</UnityManagedPath>
+		<UnityManagedPath Condition="'$(UnityManagedPath)' == ''">$(UnityDataPath)/Managed</UnityManagedPath>
+
+		<UnityEngineManagedPath Condition="Exists('$(UnityManagedPath)/UnityEngine')">$(UnityManagedPath)/UnityEngine</UnityEngineManagedPath>
+		<UnityEngineManagedPath Condition="'$(UnityEngineManagedPath)' == ''">$(UnityManagedPath)</UnityEngineManagedPath>
+
+		<UnityEditorManagedPath Condition="Exists('$(UnityManagedPath)/UnityEditor')">$(UnityManagedPath)/UnityEditor</UnityEditorManagedPath>
+		<UnityEditorManagedPath Condition="'$(UnityEditorManagedPath)' == ''">$(UnityManagedPath)</UnityEditorManagedPath>
+
+		<UnityReferenceAssembliesPath Condition="Exists('$(UnityDataPath)/UnityReferenceAssemblies')">$(UnityDataPath)/UnityReferenceAssemblies</UnityReferenceAssembliesPath>
+		<UnityReferenceAssembliesPath Condition="'$(UnityReferenceAssembliesPath)' == ''">$(UnityPath)/Data/UnityReferenceAssemblies</UnityReferenceAssembliesPath>
+
+		<UnityMonoBleedingEdgePath Condition="Exists('$(UnityDataPath)/MonoBleedingEdge')">$(UnityDataPath)/MonoBleedingEdge</UnityMonoBleedingEdgePath>
+		<UnityMonoBleedingEdgePath Condition="'$(UnityMonoBleedingEdgePath)' == ''">$(UnityPath)/Data/MonoBleedingEdge</UnityMonoBleedingEdgePath>
+
+		<UnityBuildPipelinePath Condition="Exists('$(UnityPath)/Resources/BuildPipeline')">$(UnityPath)/Resources/BuildPipeline</UnityBuildPipelinePath>
+		<UnityBuildPipelinePath Condition="'$(UnityBuildPipelinePath)' == ''">$(UnityPath)/Data/Tools/BuildPipeline</UnityBuildPipelinePath>
+
+		<UnityPlaybackEnginesPath Condition="Exists('$(UnityPath)/PlaybackEngines')">$(UnityPath)/PlaybackEngines</UnityPlaybackEnginesPath>
+		<UnityPlaybackEnginesPath Condition="'$(UnityPlaybackEnginesPath)' == ''">$(UnityPath)/Data/PlaybackEngines</UnityPlaybackEnginesPath>
+
+		<UnityResourcesPath Condition="Exists('$(UnityPath)/Resources')">$(UnityPath)/Resources</UnityResourcesPath>
+		<UnityResourcesPath Condition="'$(UnityResourcesPath)' == ''">$(UnityDataPath)/Resources</UnityResourcesPath>
+	</PropertyGroup>
+	<PropertyGroup>
+		<ProjectTemplateLibCache>$(UnityResourcesPath)/PackageManager/ProjectTemplates/libcache</ProjectTemplateLibCache>
+		<ProjectTemplatePath Condition="Exists('$(ProjectTemplateLibCache)')">$([System.IO.Directory]::GetDirectories('$(ProjectTemplateLibCache)', 'com.unity.template.3d-*')[0])</ProjectTemplatePath>
+		<Pdb2Mdb>"$(UnityMonoBleedingEdgePath)/bin/mono.exe" "$(UnityMonoBleedingEdgePath)/lib/mono/4.5/pdb2mdb.exe"</Pdb2Mdb>
+	</PropertyGroup>
+	<Target Name="ValidateUnityManagedPath" BeforeTargets="ResolveReferences">
+		<Error Condition="!Exists('$(UnityManagedPath)')" Text="Unity managed assemblies were not found at '$(UnityManagedPath)'. Set UnityVersion, set UnityPath/UNITY_PATH, or create '$(UnityPathFile)' containing the Unity Editor path." />
+	</Target>
+</Project>

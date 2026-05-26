@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <Import Project="FontEdit.props" Condition="Exists('FontEdit.props')" />
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
@@ -9,28 +10,33 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>FontEdit</RootNamespace>
     <AssemblyName>FontEdit</AssemblyName>
-    <TargetFrameworkVersion>v3.5</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
+    <TargetFrameworkProfile />
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
+    <DebugType>portable</DebugType>
     <Optimize>false</Optimize>
     <OutputPath>..\..\Assets\Editor\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
+    <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <DebugType>pdbonly</DebugType>
+    <DebugType>portable</DebugType>
     <Optimize>true</Optimize>
     <OutputPath>..\..\Assets\Editor\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
+    <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="FontAssetOpenHandler.cs" />
     <Compile Include="FontEditInspector.cs" />
+    <Compile Include="FontEditSettings.cs" />
     <Compile Include="FontEditWindow.cs" />
     <Compile Include="UVEditor.cs" />
     <Compile Include="VertEditor.cs" />
@@ -39,14 +45,43 @@
     <Compile Include="UnicodeName.cs" />
   </ItemGroup>
   <ItemGroup>
-    <Reference Include="UnityEditor">
-      <HintPath>..\..\..\..\..\..\Program Files\Unity 5.0.0f4\Editor\Data\Managed\UnityEditor.dll</HintPath>
+    <EmbeddedResource Include="UnicodeData.txt">
+      <LogicalName>FontEdit.UnicodeData.txt</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="UnityEditor" Condition="Exists('$(UnityManagedPath)/UnityEditor.dll')">
+      <HintPath>$(UnityManagedPath)/UnityEditor.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="UnityEngine">
-      <HintPath>..\..\..\..\..\..\Program Files\Unity 5.0.0f4\Editor\Data\Managed\UnityEngine.dll</HintPath>
+    <Reference Include="UnityEditor.CoreModule" Condition="!Exists('$(UnityManagedPath)/UnityEditor.dll') AND Exists('$(UnityEditorManagedPath)/UnityEditor.CoreModule.dll')">
+      <HintPath>$(UnityEditorManagedPath)/UnityEditor.CoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine" Condition="Exists('$(UnityManagedPath)/UnityEngine.dll')">
+      <HintPath>$(UnityManagedPath)/UnityEngine.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule" Condition="!Exists('$(UnityManagedPath)/UnityEngine.dll') AND Exists('$(UnityEngineManagedPath)/UnityEngine.CoreModule.dll')">
+      <HintPath>$(UnityEngineManagedPath)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule" Condition="!Exists('$(UnityManagedPath)/UnityEngine.dll') AND Exists('$(UnityEngineManagedPath)/UnityEngine.IMGUIModule.dll')">
+      <HintPath>$(UnityEngineManagedPath)/UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule" Condition="!Exists('$(UnityManagedPath)/UnityEngine.dll') AND Exists('$(UnityEngineManagedPath)/UnityEngine.TextRenderingModule.dll')">
+      <HintPath>$(UnityEngineManagedPath)/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UnityWebRequestModule" Condition="!Exists('$(UnityManagedPath)/UnityEngine.dll') AND Exists('$(UnityEngineManagedPath)/UnityEngine.UnityWebRequestModule.dll')">
+      <HintPath>$(UnityEngineManagedPath)/UnityEngine.UnityWebRequestModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include=".editorconfig" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
